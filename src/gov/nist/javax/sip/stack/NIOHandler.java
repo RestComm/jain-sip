@@ -254,7 +254,6 @@ public class NIOHandler {
         SocketChannel clientSock = null;
         
         boolean entered = false;
-        boolean connected = false;
         boolean attempted = false;
         try {
                 keyedSemaphore.enterIOCriticalSection(key);
@@ -368,7 +367,10 @@ public class NIOHandler {
             }
         } finally {
             if (entered) {
-                if (attempted && !connected) 
+                // A nonblocking connection remains reusable while OP_CONNECT is pending.
+                // Removing a successfully opened socket here forces the next send to replace it.
+                if (attempted && (clientSock == null || !clientSock.isOpen()
+                        || (!clientSock.isConnected() && !clientSock.isConnectionPending())))
                 {
                     // new connection is bad.
                     // remove from our table the socket and its semaphore
